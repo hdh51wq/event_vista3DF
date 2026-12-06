@@ -2,7 +2,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { Box, ArrowRight, CheckCircle, AlertCircle } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -16,6 +16,17 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  // If the app sent the user here because the saved login expired, say so
+  // once (then clear the flag) instead of leaving them wondering.
+  useEffect(() => {
+    if (localStorage.getItem("eventvista_session_expired") === "1") {
+      localStorage.removeItem("eventvista_session_expired");
+      setFeedback({ type: "error", message: t("login.sessionExpired") });
+    }
+    // Run once on mount; t() is stable for the current language.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
