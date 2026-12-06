@@ -12,8 +12,11 @@ if (!JWT_SECRET) {
 export const hashPassword = async (password: string) => bcrypt.hash(password, 12);
 export const comparePassword = (password: string, hash: string) => bcrypt.compare(password, hash);
 
+// Tokens never expire: sessions last forever (user request, 2026-12-06).
+// Note: a leaked token stays valid until JWT_SECRET is changed, and tokens
+// issued before this change still carry their original 7-day expiry.
 export const signToken = (payload: any) =>
-  jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+  jwt.sign(payload, JWT_SECRET);
 
 export const verifyToken = (token: string) =>
   jwt.verify(token, JWT_SECRET);
