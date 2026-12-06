@@ -1,7 +1,11 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
+
+// Set when the server rejects the saved token (401) so the login page can
+// tell the user their session expired instead of showing an empty dashboard.
+const SESSION_EXPIRED_KEY = "eventvista_session_expired";
 
 export interface Project {
   _id: string;
@@ -91,6 +95,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // suppressHydrationWarning on the wrapping div handles the SSR mismatch.
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const expiredHandledRef = useRef(false);
+
+  // The login token lasts 7 days. When the server rejects it (401) the app
+  // must not keep showing a logged-in but empty dashboard: clear the dead
+  // session, remember why, and send the user to the login page, which shows
+  // the "session expired" notice once.
+  const expireSession = useCallback(() => {
+    if (expiredHandledRef.current) return;
+    expiredHandledRef.current = true;
+    setUser(null);
+    setToken(null);
+    setProjects([]);
+    localStorage.removeItem("eventvista_user");
+    localStorage.removeItem("eventvista_token");
+    localStorage.setItem(SESSION_EXPIRED_KEY, "1");
+    router.push("/login");
+  }, [router]);
 
   useEffect(() => {
     const savedUser = localStorage.getItem("eventvista_user");
@@ -110,6 +131,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const res = await fetch("/api/auth/me", {
           headers: { Authorization: `Bearer ${token}` },
         });
+        if (res.status === 401) {
+          expireSession();
+          return;
+        }
         if (!res.ok) return;
         const data = await res.json();
         if (data.user) {
@@ -134,6 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const u = { ...data.user, role: data.user.role ?? "agency" };
     setUser(u);
     setToken(data.token);
+    expiredHandledRef.current = false;
     localStorage.setItem("eventvista_user", JSON.stringify(u));
     localStorage.setItem("eventvista_token", data.token);
     router.push("/dashboard");
@@ -150,6 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const u = { ...data.user, role: data.user.role ?? "agency" };
     setUser(u);
     setToken(data.token);
+    expiredHandledRef.current = false;
     localStorage.setItem("eventvista_user", JSON.stringify(u));
     localStorage.setItem("eventvista_token", data.token);
     router.push("/dashboard");
@@ -180,6 +207,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify(data),
     });
     const json = await res.json();
+    if (res.status === 401) {
+      expireSession();
+      throw new Error(json.error || "Session expired");
+    }
     if (!res.ok) throw new Error(json.error || "Update failed");
     const updatedUser = { ...user, ...json.user } as User;
     setUser(updatedUser);
@@ -194,6 +225,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ password }),
     });
     const json = await res.json();
+    if (res.status === 401) {
+      expireSession();
+      throw new Error(json.error || "Session expired");
+    }
     if (!res.ok) throw new Error(json.error || "Delete failed");
     setUser(null);
     setToken(null);
@@ -208,6 +243,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await fetch("/api/projects", {
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (res.status === 401) {
+      expireSession();
+      return;
+    }
     const data = await res.json();
     if (res.ok) setProjects(data);
   };
@@ -220,6 +259,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify(projectData),
     });
     const data = await res.json();
+    if (res.status === 401) {
+      expireSession();
+      throw new Error(data.error || "Session expired");
+    }
     if (!res.ok) throw new Error(data.error || "Failed to create project");
     setProjects(prev => [data, ...prev]);
     return data as Project;
@@ -233,6 +276,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify(projectData),
     });
     const data = await res.json();
+    if (res.status === 401) {
+      expireSession();
+      throw new Error(data.error || "Session expired");
+    }
     if (!res.ok) throw new Error(data.error || "Failed to update project");
     setProjects(prev => prev.map(p => p._id === id ? data : p));
   };
@@ -244,6 +291,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json();
+    if (res.status === 401) {
+      expireSession();
+      throw new Error(data.error || "Session expired");
+    }
     if (!res.ok) throw new Error(data.error || "Failed to delete project");
     setProjects(prev => prev.filter(p => p._id !== id));
   };
@@ -254,6 +305,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (res.status === 401) {
+      expireSession();
+      return false;
+    }
     if (res.ok) {
       setUser((prev) => {
         if (!prev) return null;
@@ -275,6 +330,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (res.status === 401) {
+      expireSession();
+      return false;
+    }
     if (res.ok) {
       const data = await res.json();
       setUser((prev) => {
