@@ -291,6 +291,14 @@ function Editor() {
     [placedItems, setPlacedItems]
   );
 
+  // Live view yaw for 3D click-to-place: read from the Marzipano view
+  // at click time, so the first click lands centred even before the
+  // 3D overlay's view tracker has caught up.
+  const getLiveViewYaw = useCallback(() => {
+    const view = panoramaRef.current?.getView();
+    return view ? -view.yaw() : undefined;
+  }, []);
+
   const handleInsertBrandedFurniture = useCallback(
     (item: FurnitureItem, brandedSrc: string) => {
       const view = panoramaRef.current?.getView();
@@ -1275,6 +1283,7 @@ function Editor() {
             onAdd={handleAddFurniture}
             catalogItems={furnitureCatalog}
             projectId={projectId || undefined}
+            getLiveViewYaw={getLiveViewYaw}
           />
 
           <HintOverlay />
