@@ -799,9 +799,8 @@ export default function DashboardPage() {
           </motion.div>
         ) : view === "grid" ? (
           <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {visibleProjects.map((project, idx) => (
-              <motion.div key={project._id} layout initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }}
-                transition={{ delay:idx*0.05 }}
+            {visibleProjects.map((project) => (
+              <motion.div key={project._id} layout
                 className="group glass-card overflow-hidden hover:scale-[1.02] hover:shadow-lg transition-all duration-300 cursor-pointer">
                 {/* Thumbnail */}
                 <div className="aspect-[4/3] relative overflow-hidden bg-zinc-100 dark:bg-zinc-800">
@@ -884,7 +883,7 @@ export default function DashboardPage() {
             ))}
 
             {/* New project card */}
-            <motion.div onClick={() => setIsCreateOpen(true)} initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }}
+            <motion.div onClick={() => setIsCreateOpen(true)}
               className="border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl flex flex-col items-center justify-center p-8 hover:border-coral-300 dark:hover:border-coral-800 hover:bg-coral-50/30 dark:hover:bg-coral-900/10 transition-all cursor-pointer group min-h-[220px]">
               <div className="w-12 h-12 bg-zinc-50 dark:bg-zinc-800/50 rounded-full flex items-center justify-center mb-3 group-hover:bg-coral-100 dark:group-hover:bg-coral-900/30 transition-colors">
                 <Plus className="w-6 h-6 text-zinc-400 dark:text-zinc-500 group-hover:text-coral-500" />
