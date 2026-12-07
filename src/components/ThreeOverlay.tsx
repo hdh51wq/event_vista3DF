@@ -163,21 +163,23 @@ export default function ThreeOverlay({
 
   // Click-to-place (also used by drag-and-drop): drop the item in the
   // centre of the current view, same spot a drag would land it.
-  const addItem3D = useCallback((label: string, glbPath: string) => {
-    const yaw = -currentViewRef.current.yaw;
+  // The caller may supply the live view yaw (negated Marzipano yaw);
+  // otherwise fall back to the view tracker's last reading.
+  const addItem3D = useCallback((label: string, glbPath: string, yaw?: number) => {
+    const finalYaw = yaw ?? -currentViewRef.current.yaw;
     const id = `3d-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     setItems((prev) => [
       ...prev,
-      { id, label, glbPath, yaw, pitch: -0.15, scale: 0.5, rotationY: 0 },
+      { id, label, glbPath, yaw: finalYaw, pitch: -0.15, scale: 0.5, rotationY: 0 },
     ]);
     setSelectedId(id);
   }, []);
 
   useEffect(() => {
     const onPlace = (e: Event) => {
-      const detail = (e as CustomEvent<{ label: string; glbPath: string }>).detail;
+      const detail = (e as CustomEvent<{ label: string; glbPath: string; yaw?: number }>).detail;
       if (!detail?.label || !detail?.glbPath) return;
-      addItem3D(detail.label, detail.glbPath);
+      addItem3D(detail.label, detail.glbPath, detail.yaw);
     };
     window.addEventListener("furniture3DPlace", onPlace);
     return () => window.removeEventListener("furniture3DPlace", onPlace);
@@ -252,7 +254,11 @@ export default function ThreeOverlay({
           if (!data) return;
 
           const { label, glbPath } = JSON.parse(data);
-          addItem3D(label, glbPath);
+          // Prefer the live viewer yaw at drop time, so the item lands
+          // where the view is now, not where the tracker last saw it.
+          const liveView = (viewer as { view?: () => { yaw: () => number } } | undefined)?.view?.();
+          const liveYaw = liveView ? -liveView.yaw() : undefined;
+          addItem3D(label, glbPath, liveYaw);
         }}
       />
 

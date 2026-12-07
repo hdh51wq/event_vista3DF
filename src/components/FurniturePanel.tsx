@@ -22,11 +22,14 @@ export type { FurnitureItem };
 // Click-to-place for 3D items: a click on a 3D card dispatches
 // "furniture3DPlace", which ThreeOverlay listens for. A drag ending
 // can fire a stray click, so clicks are ignored briefly after a drag.
+// The optional yaw is the live view yaw supplied by the editor, so the
+// item lands in the centre of the current view even on the first click,
+// before the 3D overlay's own view tracker has caught up.
 let suppress3DClickUntil = 0;
-function place3D(label: string, glbPath: string) {
+function place3D(label: string, glbPath: string, yaw?: number) {
   if (Date.now() < suppress3DClickUntil) return;
   window.dispatchEvent(
-    new CustomEvent("furniture3DPlace", { detail: { label, glbPath } })
+    new CustomEvent("furniture3DPlace", { detail: { label, glbPath, yaw } })
   );
 }
 function mark3DDragEnd() {
@@ -50,6 +53,8 @@ interface FurniturePanelProps {
   /** Mongo-backed catalogue from editor; falls back to static list */
   catalogItems?: FurnitureItem[];
   projectId?: string;
+  /** Live view yaw (negated Marzipano yaw) from the editor, read at click time */
+  getLiveViewYaw?: () => number | undefined;
 }
 
 export default function FurniturePanel({
@@ -58,6 +63,7 @@ export default function FurniturePanel({
   onAdd,
   catalogItems = FALLBACK_FURNITURE_ITEMS,
   projectId,
+  getLiveViewYaw,
 }: FurniturePanelProps) {
   const { user, token, updateUser, removeCustomFurniture, removeCustom3DFurniture } = useAuth();
   const { t } = useLanguage();
@@ -213,6 +219,7 @@ export default function FurniturePanel({
                             <Custom3DFurnitureCard
                               key={item.id}
                               item={item}
+                              getLiveViewYaw={getLiveViewYaw}
                               onRemove={async (itemId) => {
                                 const ok = await removeCustom3DFurniture(itemId);
                                 if (ok) {
@@ -251,7 +258,7 @@ export default function FurniturePanel({
 
                     <div className="grid grid-cols-2 gap-3">
                       {items3d.map((item) => (
-                        <FurnitureCard key={item.id} item={item} onAdd={onAdd} force3D />
+                        <FurnitureCard key={item.id} item={item} onAdd={onAdd} force3D getLiveViewYaw={getLiveViewYaw} />
                       ))}
                     </div>
                   </div>
@@ -324,7 +331,7 @@ export default function FurniturePanel({
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       {items2d.map((item) => (
-                        <FurnitureCard key={item.id} item={item} onAdd={onAdd} />
+                        <FurnitureCard key={item.id} item={item} onAdd={onAdd} getLiveViewYaw={getLiveViewYaw} />
                       ))}
                     </div>
                   </div>
@@ -481,9 +488,11 @@ export default function FurniturePanel({
 function Custom3DFurnitureCard({
   item,
   onRemove,
+  getLiveViewYaw,
 }: {
   item: Custom3DFurnitureItem;
   onRemove: (itemId: string) => Promise<boolean>;
+  getLiveViewYaw?: () => number | undefined;
 }) {
   const { t } = useLanguage();
   const handleRemove = async (e: React.MouseEvent) => {
@@ -529,7 +538,7 @@ function Custom3DFurnitureCard({
       </button>
       <button
         type="button"
-        onClick={() => place3D(item.label, item.glbPath)}
+        onClick={() => place3D(item.label, item.glbPath, getLiveViewYaw?.())}
         className="w-full group flex flex-col items-center gap-2 p-4 rounded-2xl transition-all duration-300 cursor-pointer text-left relative overflow-hidden"
         style={{
           background: "rgba(255,255,255,0.05)",
@@ -579,12 +588,14 @@ function FurnitureCard({
   showRemove = false,
   onRemove,
   force3D = false,
+  getLiveViewYaw,
 }: {
   item: FurnitureItem;
   onAdd: (item: FurnitureItem) => void;
   showRemove?: boolean;
   onRemove?: (itemId: string) => Promise<boolean>;
   force3D?: boolean;
+  getLiveViewYaw?: () => number | undefined;
 }) {
   const { t } = useLanguage();
   const glbPath = FURNITURE_3D_MAP[item.id] ?? (item as unknown as { glbPath?: string }).glbPath;
@@ -644,7 +655,7 @@ function FurnitureCard({
       )}
       <button
         type="button"
-        onClick={is3D ? () => { if (glbPath) place3D(item.label, glbPath); } : () => onAdd(item)}
+        onClick={is3D ? () => { if (glbPath) place3D(item.label, glbPath, getLiveViewYaw?.()); } : () => onAdd(item)}
         className={`w-full group flex flex-col items-center gap-2 p-4 rounded-2xl transition-all duration-300 cursor-pointer text-left relative overflow-hidden`}
         style={{
           background: "rgba(255,255,255,0.05)",
