@@ -161,6 +161,28 @@ export default function ThreeOverlay({
     });
   }, [selectedId]);
 
+  // Click-to-place (also used by drag-and-drop): drop the item in the
+  // centre of the current view, same spot a drag would land it.
+  const addItem3D = useCallback((label: string, glbPath: string) => {
+    const yaw = -currentViewRef.current.yaw;
+    const id = `3d-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setItems((prev) => [
+      ...prev,
+      { id, label, glbPath, yaw, pitch: -0.15, scale: 0.5, rotationY: 0 },
+    ]);
+    setSelectedId(id);
+  }, []);
+
+  useEffect(() => {
+    const onPlace = (e: Event) => {
+      const detail = (e as CustomEvent<{ label: string; glbPath: string }>).detail;
+      if (!detail?.label || !detail?.glbPath) return;
+      addItem3D(detail.label, detail.glbPath);
+    };
+    window.addEventListener("furniture3DPlace", onPlace);
+    return () => window.removeEventListener("furniture3DPlace", onPlace);
+  }, [addItem3D]);
+
   const normalizedRotation = selected
     ? ((selected.rotationY % 360) + 360) % 360
     : 0;
@@ -230,20 +252,7 @@ export default function ThreeOverlay({
           if (!data) return;
 
           const { label, glbPath } = JSON.parse(data);
-
-          const yaw = -currentViewRef.current.yaw;
-
-          const id = `3d-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-          setItems(prev => [...prev, {
-            id,
-            label,
-            glbPath,
-            yaw,
-            pitch: -0.15,
-            scale: 0.5,
-            rotationY: 0,
-          }]);
-          setSelectedId(id);
+          addItem3D(label, glbPath);
         }}
       />
 

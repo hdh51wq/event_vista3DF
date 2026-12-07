@@ -19,6 +19,20 @@ export const FURNITURE_3D_MAP: Record<string, string> = {
 
 export type { FurnitureItem };
 
+// Click-to-place for 3D items: a click on a 3D card dispatches
+// "furniture3DPlace", which ThreeOverlay listens for. A drag ending
+// can fire a stray click, so clicks are ignored briefly after a drag.
+let suppress3DClickUntil = 0;
+function place3D(label: string, glbPath: string) {
+  if (Date.now() < suppress3DClickUntil) return;
+  window.dispatchEvent(
+    new CustomEvent("furniture3DPlace", { detail: { label, glbPath } })
+  );
+}
+function mark3DDragEnd() {
+  suppress3DClickUntil = Date.now() + 300;
+}
+
 export interface Custom3DFurnitureItem {
   id: string;
   label: string;
@@ -501,6 +515,7 @@ function Custom3DFurnitureCard({
         window.dispatchEvent(new CustomEvent("furniture3DDragStart"));
       }}
       onDragEnd={() => {
+        mark3DDragEnd();
         window.dispatchEvent(new CustomEvent("furniture3DDragEnd"));
       }}
     >
@@ -514,7 +529,8 @@ function Custom3DFurnitureCard({
       </button>
       <button
         type="button"
-        className="w-full group flex flex-col items-center gap-2 p-4 rounded-2xl transition-all duration-300 cursor-grab text-left relative overflow-hidden"
+        onClick={() => place3D(item.label, item.glbPath)}
+        className="w-full group flex flex-col items-center gap-2 p-4 rounded-2xl transition-all duration-300 cursor-pointer text-left relative overflow-hidden"
         style={{
           background: "rgba(255,255,255,0.05)",
           border: "1px solid rgba(255,255,255,0.08)",
@@ -545,7 +561,7 @@ function Custom3DFurnitureCard({
             {item.label}
           </span>
           <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)' }}>
-            {t("furnPanel.dragToScene")}
+            {t("furnPanel.clickOrDragToScene")}
           </span>
           <span className="text-coral-400 text-[10px] font-bold">
             €{item.price.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
@@ -610,6 +626,7 @@ function FurnitureCard({
       onDragEnd={
         is3D
           ? () => {
+            mark3DDragEnd();
             window.dispatchEvent(new CustomEvent("furniture3DDragEnd"));
           }
           : undefined
@@ -627,8 +644,8 @@ function FurnitureCard({
       )}
       <button
         type="button"
-        onClick={is3D ? undefined : () => onAdd(item)}
-        className={`w-full group flex flex-col items-center gap-2 p-4 rounded-2xl transition-all duration-300 ${is3D ? "cursor-grab" : "cursor-pointer"} text-left relative overflow-hidden`}
+        onClick={is3D ? () => { if (glbPath) place3D(item.label, glbPath); } : () => onAdd(item)}
+        className={`w-full group flex flex-col items-center gap-2 p-4 rounded-2xl transition-all duration-300 cursor-pointer text-left relative overflow-hidden`}
         style={{
           background: "rgba(255,255,255,0.05)",
           border: "1px solid rgba(255,255,255,0.08)",
@@ -673,7 +690,7 @@ function FurnitureCard({
           </span>
           {is3D && (
             <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)' }}>
-              {t("furnPanel.dragToScene")}
+              {t("furnPanel.clickOrDragToScene")}
             </span>
           )}
           <span className="text-coral-400 text-[10px] font-bold">
